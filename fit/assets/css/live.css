@@ -303,3 +303,9 @@ body[data-live="1"] .view { max-width: none; margin: 0; padding: 0; }
   .live-left { display: none; }
   .live-pill.is-icon { margin-left: auto; }
 }
+
+@media (max-width: 359px) {
+  .live-ctrl { gap: 8px; padding: 10px 14px; }
+  .live-round { width: 48px; height: 48px; }
+  .live-main { padding: 0 8px; font-size: 15.5px; white-space: nowrap; }
+}

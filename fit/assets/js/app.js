@@ -622,7 +622,7 @@
           <div class="stack" style="gap:14px">
             <section><div class="section-head"><h2>단계</h2><span class="small muted">3단계부터 FIT 플러스</span></div><ol class="stages">${stages}</ol></section>
             <button class="btn btn-primary btn-block" type="button" data-act="stage" data-n="${next}">${next === 1 ? '실전 면접 시작하기' : '압박 면접 시작하기'}</button>
-            <p class="small muted" style="text-align:center">면접관이 소리 내어 질문해요</p>
+            <p class="small muted" style="text-align:center">면접관이 AI 목소리로 질문해요</p>
             <a class="link" href="#/practice/record" style="justify-self:center">아직 떨린다면, 질문 하나씩 녹화하기</a>
             ${pr.result ? `<a class="link" href="#/practice/result" style="justify-self:center">지난 디브리핑 보기 ${icon('chevron')}</a>` : ''}
           </div>
@@ -642,6 +642,9 @@
     return word + (jong === 0 || jong === 8 ? '로' : '으로');
   }
 
+  const CLIPS = window.FIT_VOICE || {};
+  const PLAYER = typeof window.Audio === 'function' ? new window.Audio() : null;
+  const clipFile = (key) => { const f = `assets/voice/${key}.mp3`; return (window.FIT_FILES || {})[f] || f; };
   const TTS = 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null;
   if (TTS) TTS.getVoices();
   const VOICE = {
@@ -670,21 +673,42 @@
     };
     beat();
   }
+
+  function lips(track) {
+    clearTimeout(mouthTimer);
+    const el = document.querySelector('.live-tile .is-shut');
+    if (!el) return;
+    if (calm()) { el.style.opacity = 0; return; }
+    const beat = () => {
+      const v = track[Math.floor(PLAYER.currentTime * 20)];
+      el.style.opacity = v === '2' ? 0 : v === '1' ? 0.5 : 1;
+      mouthTimer = setTimeout(beat, 40);
+    };
+    beat();
+  }
   function hush() {
     SAY++;
     sayTimers.forEach(clearTimeout);
     sayTimers = [];
     mouth(false);
+    if (PLAYER) PLAYER.pause();
     if (TTS) TTS.cancel();
   }
+  function cue(key) {
+    const f = clipFile(key);
+    if (PLAYER.getAttribute('src') !== f) PLAYER.src = f; else PLAYER.currentTime = 0;
+    return PLAYER.play() || Promise.resolve();
+  }
 
-  function wakeVoice() {
-    if (!TTS || !soundOn()) return;
+  function wakeVoice(key) {
+    if (!soundOn()) return;
+    if (PLAYER && CLIPS[key]) { cue(key).catch(() => {}); PLAYER.pause(); return; }
+    if (!TTS) return;
     const u = new window.SpeechSynthesisUtterance(' ');
     u.volume = 0;
     TTS.speak(u);
   }
-  function sayLine(text, done) {
+  function sayLine(text, done, key) {
     hush();
     const run = SAY;
     const later = (f, ms) => sayTimers.push(setTimeout(() => { if (run === SAY) f(); }, ms));
@@ -692,21 +716,36 @@
     let mode = 'wait', over = false;
     const finish = () => { if (run !== SAY || over) return; over = true; mouth(false); later(done, 350); };
     const quiet = () => { mode = 'quiet'; mouth(true); later(finish, guess); };
-    if (!TTS || !soundOn()) { quiet(); return; }
-    const want = VOICE[S.practice.who];
-    const ko = TTS.getVoices().filter((v) => /^ko/i.test(v.lang));
-    const hit = ko.find((v) => want.like.test(v.name));
-    const u = lastLine = new window.SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR';
-    if (hit || ko[0]) u.voice = hit || ko[0];
-    u.rate = want.rate;
-    u.pitch = hit ? want.pitch : want.lone;
-    u.onstart = () => { if (run === SAY && mode === 'wait') { mode = 'voice'; mouth(true); } };
-    u.onend = () => { if (run === SAY && mode !== 'quiet') finish(); };
-    u.onerror = () => { if (run !== SAY || mode === 'quiet') return; if (mode === 'voice') finish(); else quiet(); };
-    later(() => TTS.speak(u), 90);
-    later(() => { if (mode === 'wait') { quiet(); TTS.cancel(); } }, 1600);
+
+    const speak = () => {
+      if (!TTS) { quiet(); return; }
+      const want = VOICE[S.practice.who];
+      const ko = TTS.getVoices().filter((v) => /^ko/i.test(v.lang));
+      const hit = ko.find((v) => want.like.test(v.name));
+      const u = lastLine = new window.SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR';
+      if (hit || ko[0]) u.voice = hit || ko[0];
+      u.rate = want.rate;
+      u.pitch = hit ? want.pitch : want.lone;
+      u.onstart = () => { if (run === SAY && mode === 'wait') { mode = 'voice'; mouth(true); } };
+      u.onend = () => { if (run === SAY && mode !== 'quiet') finish(); };
+      u.onerror = () => { if (run !== SAY || mode === 'quiet') return; if (mode === 'voice') finish(); else quiet(); };
+      later(() => TTS.speak(u), 90);
+      later(() => { if (mode === 'wait') { quiet(); TTS.cancel(); } }, 1600);
+    };
+
+    if (!soundOn()) { quiet(); return; }
     later(finish, guess * 2 + 9000);
+    const clip = PLAYER && CLIPS[key];
+    if (!clip || clip.q !== text) { speak(); return; }
+
+    let missed = false;
+    const miss = () => { if (run !== SAY || missed || mode !== 'wait') return; missed = true; PLAYER.pause(); speak(); };
+    PLAYER.onplaying = () => { if (run === SAY && mode === 'wait' && !missed) { mode = 'voice'; lips(clip.m); } };
+    PLAYER.onended = () => { if (run === SAY && !missed) finish(); };
+    PLAYER.onerror = miss;
+    later(() => cue(key).catch(miss), 90);
+    later(miss, 4000);
   }
   function blinkLoop() {
     const el = document.querySelector('.live-tile .is-blink');
@@ -728,8 +767,8 @@
   let SES = null;
   const newSession = (stage) => ({ stage, q: 0, phase: 'ask', started: Date.now(), said: '', cap: true, mute: false });
   function startSession(stage) {
-    wakeVoice();
     SES = newSession(stage);
+    wakeVoice(clipKey());
     if (location.hash === '#/practice/session') render(); else location.hash = '#/practice/session';
   }
   const scriptFor = () => (SES.stage >= 3 ? D.practice.pressure : D.practice.script);
@@ -738,6 +777,7 @@
     const p = D.practice.interviewers.find((x) => x.id === S.practice.who);
     return q + (SES.q === 0 && SES.stage < 3 && p ? ' ' + p.lead : '');
   };
+  const clipKey = () => `${S.practice.who}-${SES.stage >= 3 ? 'p' : 's'}${SES.q + 1}`;
   const CUES = [['시선', '편안해요', 1], ['표정', '부드러워요', 1], ['자세', '어깨 펴기', 0], ['말 속도', '조금 빨라요', 0]];
   const mmss = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 
@@ -764,7 +804,7 @@
             <button type="button" class="live-main" data-act="live-next">답변 시작하기</button>
             <button type="button" class="live-round is-end" data-act="live-end" aria-label="면접 끝내고 디브리핑 보기">${icon('close')}</button>
           </div>
-          <p class="live-note">예시 화면 · 면접관과 지원자는 AI로 만든 가상 인물이에요</p>
+          <p class="live-note">예시 화면 · 사람과 목소리는 모두 AI로 만들었어요</p>
         </section>`,
       after() {
         const tick = () => {
@@ -805,7 +845,7 @@
     SES.phase = 'ask';
     SES.said = '';
     liveDraw();
-    sayLine(lineFor(), () => { if (SES && SES.phase === 'ask') { SES.phase = 'turn'; liveDraw(); } });
+    sayLine(lineFor(), () => { if (SES && SES.phase === 'ask') { SES.phase = 'turn'; liveDraw(); } }, clipKey());
   }
   function liveAnswer() {
     hush();
@@ -1349,6 +1389,7 @@
       save();
       soundButton();
       U.toast(soundOn() ? '면접관 소리를 켰어요' : '면접관 소리를 껐어요');
+      if (SES) wakeVoice(clipKey());
       if (SES && SES.phase === 'ask') liveAsk();
     },
     'live-end'() { if (SES) liveEnd(); },
