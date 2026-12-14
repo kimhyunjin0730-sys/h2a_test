@@ -139,6 +139,15 @@ window.FIT_DATA = (function () {
       { id: 'network', name: '모임·네트워킹', desc: '처음 보는 사람에게 말 걸기', ready: false },
       { id: 'intro30', name: '30초 자기소개', desc: '진단 리포트의 초안으로 연습', ready: false }
     ],
+
+    scenes: {
+      interview: { role: '면접관 세 명 중 한 명', first: '반갑습니다. 1분 정도로 자기소개 부탁드릴게요.', points: ['첫 문장', '근거와 숫자', '시선과 자세'], from: 'e4' },
+      client: { face: 'direct', role: '거래처 팀장', first: '내년 공동 프로모션, 조건부터 들어 볼까요?', points: ['결론 먼저', '숫자 근거', '관계를 지키는 마무리'], from: 'e2' },
+      present: { face: 'analytic', role: '팀장 · 임원 청중', first: '그래서 결론이 뭔가요? 30초로 말씀해 주세요.', points: ['결론 먼저', '쉬운 말', '질문 받기'], from: 'e1' },
+      first: { face: 'warm', role: '처음 만나는 상대', first: '주말엔 주로 뭐 하세요?', points: ['첫인사', '질문으로 대화 잇기', '마무리 인사'], from: 'e0' },
+      network: { face: 'warm', role: '처음 보는 모임 사람', first: '처음 뵙네요. 어떤 일 하세요?', points: ['한 문장 소개', '공통점 찾기', '다음 약속'], from: 'e3' },
+      intro30: { face: 'analytic', role: '듣는 사람', first: '30초 동안 자기소개 부탁드려요.', points: ['30초 안에', '핵심 한 가지', '마무리 문장'] }
+    },
     interviewers: [
       { id: 'warm', name: '따뜻한 인사 담당자', desc: '편하게 묻고 끝까지 들어 줘요', lead: '편하게 말씀해 주세요.' },
       { id: 'direct', name: '직설적인 부서장', desc: '짧게 끊고 핵심을 다시 물어요', lead: '짧게, 핵심만 부탁합니다.' },

@@ -297,6 +297,7 @@
         <button class="btn btn-sm" type="button" data-act="print">${icon('download')} PDF로 저장</button>
         <button class="btn btn-sm" type="button" data-act="share">${icon('share')} 공유</button>
         <a class="btn btn-sm btn-ghost" href="#/diagnosis">${icon('refresh')} 다시 진단하기</a>
+        <a class="btn btn-sm" href="#/photo">${icon('camera')} 사진 한 장 인상 리포트</a>
       </div>`;
 
     const sec3a = `<section class="card r-sec" id="r-3a">
@@ -540,7 +541,7 @@
             </section>
             <div class="btn-row">
               <button class="btn btn-primary" type="button" data-act="prep-done" data-ev="${id}">${S.prepared[id] ? '준비 완료됨' : '준비 완료로 표시'}</button>
-              <a class="btn" href="${isInterview ? '#/practice/interview' : '#/practice'}">${icon('chat')} 이 자리 연습하기</a>
+              <a class="btn" href="#/practice/interview" data-act="sit" data-v="${({ e1: 'present', e2: 'client', e3: 'network', e4: 'interview' })[id] || 'interview'}">${icon('chat')} 이 자리 연습하기</a>
             </div>
           </div>
         </div>`
@@ -571,16 +572,17 @@
     const r = result();
     const tip = r.tips[0] ? r.tips[0].title : '첫 문장 공식';
     const c = CAST[S.practice.who];
-    const sits = D.practice.situations.filter((s) => !s.ready).map((s) => `<button class="sit is-soon" type="button" data-act="soon"><h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p></button>`).join('');
+    const sits = D.practice.situations.filter((s) => !s.ready).map((s) => `<button class="sit" type="button" data-act="sit" data-v="${s.id}"><h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p></button>`).join('');
     return {
       tab: 'practice', title: '연습하기',
-      html: `<div class="page-head"><h1>연습하기</h1><p>중요한 자리 전에 AI 면접관과 미리 말해 봐요.</p></div>
+      html: `<div class="page-head"><h1>연습하기</h1><p>면접 · 거래처 미팅 · 발표처럼 사람마다 다른 자리를 AI 상대역과 미리 말해 봐요.</p></div>
         <a class="live-card" href="#/practice/interview">${face(S.practice.who, 'face-m')}<span class="live-card-t"><small>${D.upcoming.dday}일 뒤 ${esc(D.upcoming.title)}</small><strong>${c.name} 님과 실전 면접</strong><em>이번엔 "${esc(tip)}"${josa(tip, '을', '를').slice(tip.length)} 같이 봐요</em></span><span class="btn btn-primary btn-sm">시작</span></a>
         <div class="duo">
           <a class="card mini-link" href="#/practice/record"><div class="stack" style="gap:2px"><h3>질문 하나씩 녹화</h3><span class="small muted">떨릴 땐 한 문제씩, 답마다 점수를 봐요</span></div>${icon('chevron')}</a>
+          <a class="card mini-link" href="#/photo"><div class="stack" style="gap:2px"><h3>사진 한 장 인상 리포트</h3><span class="small muted">정면 사진으로 표정 · 시선 · 자세 · 옷 색 보기</span></div>${icon('chevron')}</a>
           <a class="card mini-link" href="#/level"><div class="stack" style="gap:2px"><h3>나의 FIT 레벨 6</h3><span class="small muted">또렷한 인상 · 레벨 7까지 5점</span></div>${icon('chevron')}</a>
         </div>
-        <section class="section"><div class="section-head"><h2>다른 자리</h2><span class="small muted">예시 준비 중</span></div><div class="sit-grid">${sits}</div></section>`
+        <section class="section"><div class="section-head"><h2>내 상황 고르기</h2><span class="small muted">자리마다 상대역 · 질문 · 평가 기준이 바뀌어요</span></div><div class="sit-grid">${sits}</div></section>`
     };
   }
 
@@ -607,9 +609,40 @@
           <span class="stage-n">${state === 'done' ? icon('check') : s.n}</span><span><strong>${esc(s.name)}</strong><span>${esc(s.desc)}</span></span>${right}</button></li>`;
     }).join('');
     const next = pr.done >= 2 ? 3 : 1;
+    const sit = pr.sit || 'interview';
+    const sitChips = `<div class="sit-chips" role="group" aria-label="연습할 자리">${P.situations.map((x) => `<button class="chip" type="button" aria-pressed="${x.id === sit}" data-act="sit" data-v="${x.id}">${esc(x.name)}</button>`).join('')}</div>`;
+    const head = `<div class="page-head"><h1>어떤 자리를 연습할까요?</h1><p>사람마다 준비할 자리가 달라요. 자리를 고르면 AI 상대역 · 첫 질문 · 평가 기준이 바뀌어요.</p></div>${sitChips}`;
+    if (sit !== 'interview') {
+      const sc = P.scenes[sit];
+      const sitName = (P.situations.find((x) => x.id === sit) || {}).name || '';
+      const ev = [...(D.events || []), D.upcoming, D.yesterday].find((e) => e && e.id === sc.from);
+      return {
+        tab: 'practice', back: '#/practice', backLabel: '연습하기', title: '연습 준비 · ' + sitName,
+        html: head + `
+        <div class="cols" style="margin-top:14px">
+          <div class="stack" style="gap:16px">
+            <section class="card pad-lg scene">
+              <div class="scene-who">${face(sc.face, 'face-m')}<span><strong>${esc(sc.role)}</strong><span class="small muted">AI 상대역 · 사진은 AI로 만든 가상 인물</span></span></div>
+              ${ev ? `<p class="small scene-from">${icon('calendar')} 내 일정에서 만들었어요 · ${esc(ev.time || ev.when || '')} ${esc(ev.title)}</p>` : ''}
+              <div class="scene-q"><span class="eyebrow">첫 질문 예시</span><p>"${esc(sc.first)}"</p></div>
+              <div><span class="eyebrow">이 자리에서 보는 것</span><ul class="bullets small">${sc.points.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>
+              <span class="example-note">AI 예시 · 원장님 감수 전</span>
+            </section>
+          </div>
+          <div class="stack" style="gap:14px">
+            <section class="stack" style="gap:14px">
+              <div class="row-between wrap"><strong>압박 강도</strong>${seg('intensity', P.intensity)}</div>
+              <div class="row-between wrap"><strong>시간</strong>${seg('minutes', P.minutes, (v) => v + '분')}</div>
+            </section>
+            <button class="btn btn-primary btn-block" type="button" data-act="sit-start">이 자리로 연습 시작하기</button>
+            <p class="small muted" style="text-align:center">예시에서는 면접 연습만 끝까지 열려 있어요. 실제 서비스에서는 이 자리의 상대역 · 질문 · 평가 기준으로 진행해요.</p>
+          </div>
+        </div>`
+      };
+    }
     return {
-      tab: 'practice', back: '#/practice', backLabel: '연습하기', title: '면접 준비',
-      html: `<div class="page-head"><h1>누구와 연습할까요?</h1><p>${D.upcoming.dday}일 뒤 ${esc(D.upcoming.title)}과 이어져요.</p></div>
+      tab: 'practice', back: '#/practice', backLabel: '연습하기', title: '연습 준비 · 면접',
+      html: head + `<p class="small muted" style="margin-top:6px">${D.upcoming.dday}일 뒤 ${esc(D.upcoming.title)}과 이어져요. 면접관을 골라요.</p>
         <div class="cols" style="margin-top:14px">
           <div class="stack" style="gap:20px">
             <div class="cast-list" role="radiogroup" aria-label="면접관">${who}</div>
@@ -1197,13 +1230,72 @@
     };
   }
 
+  const PH_IMG = 'assets/img/me.jpg';
+  const PH_ITEMS = [
+    ['표정', 'Affect', '좋아요', '입꼬리가 살짝 올라가 편안하고 따뜻한 인상이에요. 첫 인사에서는 미소를 2초 더 지켜 보세요.'],
+    ['시선', 'Attitude', '좋아요', '카메라를 정면으로 바라봐 또렷해요. 대답을 시작할 때도 이 시선을 지키면 믿음직해 보여요.'],
+    ['자세', 'Attitude', '조금만 더', '어깨 높이가 거의 같아 안정적이에요. 턱을 살짝 당기면 더 단정해 보여요.'],
+    ['옷 색', 'Appearance', '좋아요', '테라코타 레드 블라우스가 웜 톤 얼굴빛을 환하게 해요. 네이비 재킷과의 대비도 좋아요.']
+  ];
+  const phPhoto = () => `<div class="ph-wrap"><img src="${PH_IMG}" alt="분석에 쓴 예시 사진 — AI로 만든 가상 인물">
+      <svg class="ph-ov" viewBox="0 0 820 1230" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <ellipse cx="428" cy="480" rx="158" ry="205" class="ph-face"></ellipse>
+        <line x1="360" y1="440" x2="492" y2="440" class="ph-gaze"></line>
+        <circle cx="360" cy="440" r="9" class="ph-dot"></circle><circle cx="492" cy="440" r="9" class="ph-dot"></circle>
+        <path d="M380 588 Q428 612 476 588" class="ph-smile"></path>
+        <line x1="70" y1="770" x2="750" y2="762" class="ph-shoulder"></line>
+      </svg></div>`;
+  function vPhoto() {
+    return {
+      tab: 'report', back: '#/report', backLabel: '리포트', title: '사진 한 장 인상 리포트',
+      html: `<div class="page-head"><span class="eyebrow">1안 + 새 기능 · 예시</span><h1>사진 한 장 인상 리포트</h1><p>정면 사진 한 장으로 표정 · 시선 · 자세 · 옷 색을 봐 드려요. 외모 점수가 아니라 첫인상 코칭이에요.</p></div>
+        <div class="cols" style="margin-top:12px">
+          <div class="stack" style="gap:12px">${phPhoto()}
+            <ul class="bullets small"><li>밝은 곳에서 정면으로, 어깨까지 보이게 찍어요</li><li>평소 표정 그대로면 돼요</li><li>예시에서는 예시 사진(AI로 만든 가상 인물)으로 분석해요</li></ul>
+          </div>
+          <div class="stack" style="gap:12px">
+            <label class="check-row ph-consent"><input type="checkbox" id="ph-consent"><span class="check-box">${icon('check')}</span><span>얼굴 사진을 인상 분석에만 쓰는 것에 동의해요. 사진은 분석 뒤 바로 지워요.</span></label>
+            <p class="small ph-msg" id="ph-msg" role="status" aria-live="polite"></p>
+            <button class="btn btn-primary btn-block" type="button" data-act="photo-analyze">예시 사진으로 분석하기</button>
+            <button class="btn btn-block" type="button" data-act="photo-camera">${icon('camera')} 사진 찍기</button>
+            <p class="tiny muted">무료는 하루 1번 요약, 자세한 리포트와 지난 결과 비교는 FIT 플러스(협의 중)</p>
+          </div>
+        </div>`,
+      after(el) {
+        const c = el.querySelector('#ph-consent'), m = el.querySelector('#ph-msg');
+        if (c && m) c.addEventListener('change', () => { if (c.checked) m.textContent = ''; });
+      }
+    };
+  }
+  function vPhotoResult() {
+    if (!S.photoDone) return { redirect: '#/photo' };
+    const items = PH_ITEMS.map(([k, a, lv, t]) => `<li class="ph-item"><div class="row-between"><strong>${k} <span class="tiny muted">${a}</span></strong><span class="ph-lv${lv === '좋아요' ? '' : ' is-warn'}">${lv}</span></div><p class="small">${t}</p></li>`).join('');
+    const next = [['첫 인사 미소 2초 지키기', '#/practice/record', '연습'], ['턱 살짝 당기고 대답 시작하기', '#/practice/record', '연습'], ['면접 날엔 블라우스를 한 톤 차분하게', '#/look', '입어 보기']];
+    return {
+      tab: 'report', back: '#/photo', backLabel: '사진 다시 고르기', title: '사진 인상 리포트',
+      html: `<div class="page-head"><span class="eyebrow">사진 한 장 인상 리포트 · 예시 결과</span><h1>사진 속 ${esc(NAME)} 님은 단정하고 따뜻한 인상이에요</h1><p>외모 점수가 아니라 표정 · 시선 · 자세 · 옷 색 조화를 보는 코칭이에요. <span class="example-note">AI 예시 · 원장님 감수 전</span></p></div>
+        <div class="cols" style="margin-top:12px">
+          <div class="stack" style="gap:12px">${phPhoto()}
+            <div class="row wrap" style="gap:8px"><span class="chip">네이비 재킷</span><span class="chip">테라코타 레드 블라우스</span><span class="chip">웜 톤과 잘 맞음</span></div>
+          </div>
+          <div class="stack" style="gap:12px">
+            <ul class="ph-list">${items}</ul>
+            <section class="card pad-lg"><h2 style="font-size:17px">다음 연습 세 가지</h2><ol class="ph-next">${next.map(([t, h, l]) => `<li><a href="${h}"><span>${t}<span class="small muted"> · ${l}</span></span>${icon('chevron')}</a></li>`).join('')}</ol></section>
+            <p class="tiny muted">얼굴 사진은 분석에만 쓰고 바로 지워요. 결과(글)만 남아 3A 기준선(Appearance · Attitude)에 더해져요(제안).</p>
+            <a class="btn btn-primary btn-block" href="#/consult">이 결과를 붙여 상담 신청</a>
+          </div>
+        </div>`
+    };
+  }
+
   const ROUTES = [
     [/^#\/welcome$/, vWelcome], [/^#\/qr$/, vQR],
     [/^#\/diagnosis$/, vDiagIntro], [/^#\/diagnosis\/(\d)$/, vDiagStep], [/^#\/diagnosis\/analyzing$/, vAnalyzing],
     [/^#\/report$/, vReport], [/^#\/today$/, vToday],
     [/^#\/prep$/, vPrepList], [/^#\/prep\/(\w+)$/, vPrepDetail],
     [/^#\/practice$/, vPractice], [/^#\/practice\/interview$/, vInterview], [/^#\/practice\/session$/, vSession], [/^#\/practice\/result$/, vResult], [/^#\/practice\/record$/, vRecord], [/^#\/level$/, vLevel], [/^#\/look$/, vLook], [/^#\/closet$/, vCloset],
-    [/^#\/class$/, vClass], [/^#\/my$/, vMy], [/^#\/plus$/, vPlus], [/^#\/consult$/, vConsult]
+    [/^#\/class$/, vClass], [/^#\/my$/, vMy], [/^#\/plus$/, vPlus], [/^#\/consult$/, vConsult],
+    [/^#\/photo$/, vPhoto], [/^#\/photo\/result$/, vPhotoResult]
   ];
   const TABS = [['today', '#/today', '오늘', '오늘', 'sun'], ['prep', '#/prep', '준비', '준비하기', 'hanger'], ['practice', '#/practice', '연습', '연습하기', 'chat'], ['class', '#/class', '클래스', '클래스', 'book'], ['report', '#/report', '리포트', '리포트', 'doc']];
   let cleanup = [];
@@ -1265,6 +1357,17 @@
   let RT = { mood: null, tags: [] };
 
   const ACT = {
+    'photo-analyze'() {
+      const c = document.getElementById('ph-consent');
+      const msg = document.getElementById('ph-msg');
+      if (c && !c.checked) { if (msg) msg.textContent = '동의에 체크하면 분석할 수 있어요.'; c.focus(); return; }
+      S.photoDone = true; save();
+      const wrap = document.querySelector('.ph-wrap');
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (wrap && !reduce) wrap.insertAdjacentHTML('beforeend', '<span class="ph-scanline"></span><span class="ph-status">표정 · 시선 · 자세 · 옷 색을 보는 중</span>');
+      setTimeout(() => { location.hash = '#/photo/result'; }, reduce ? 0 : 1400);
+    },
+    'photo-camera'() { U.toast('예시에서는 카메라 대신 예시 사진으로 분석해요'); },
     signin() { S.draft = {}; save(); location.hash = '#/diagnosis'; },
     'qr-start'() { S.plan = 'student'; S.qrPending = true; save(); location.hash = '#/welcome'; },
     'pwa-help'() {
@@ -1364,7 +1467,9 @@
       });
     },
     'custom-save'() { U.closeModal(); U.toast('예시 화면에서는 저장하지 않아요 — 실제 서비스는 이 답으로 바로 코칭을 만들어요'); },
-    soon() { U.toast('예시에서는 면접 연습만 열려 있어요'); },
+    soon() { U.toast('예시에서는 면접 연습만 끝까지 열려 있어요'); },
+    sit(b) { S.practice.sit = b.dataset.v; save(); if (location.hash === '#/practice/interview') render(); else location.hash = '#/practice/interview'; },
+    'sit-start'() { U.toast('예시에서는 면접 연습만 끝까지 열려 있어요. 실제 서비스에서는 이 자리의 상대역 · 질문으로 진행해요'); },
     who(b) { S.practice.who = b.dataset.v; save(); b.parentElement.querySelectorAll('.cast').forEach((p) => p.setAttribute('aria-checked', String(p === b))); },
     opt(b) { const k = b.dataset.k; S.practice[k] = Number(b.dataset.v); save(); b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); },
     mode(b) { S.practice.mode = b.dataset.v; save(); b.parentElement.querySelectorAll('.mode').forEach((p) => p.setAttribute('aria-checked', String(p === b))); },
