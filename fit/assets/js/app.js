@@ -1526,6 +1526,12 @@
       S.plan = d.plan; save(); render();
     } else if (d.type === 'fit:reset') {
       U.closeModal(); doReset();
+    } else if (d.type === 'fit:theme') {
+
+      const t = /^[abc]$/.test(d.theme) ? d.theme : '';
+      if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme');
+      try { if (t) localStorage.setItem('hwangsfit-theme-261214', t); else localStorage.removeItem('hwangsfit-theme-261214'); } catch (err) { }
+      render();
     }
   });
 
